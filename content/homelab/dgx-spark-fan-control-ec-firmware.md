@@ -99,10 +99,12 @@ DKMS module route (`nvfancontrol` / `dgx-spark-fan-control`).[^2][^3][^4]
 It also means there is no fan tach to read: any fan experiment on this
 fleet has to be judged by temperature response, not rpm.
 
-The fleet is also **not** stuck the way the thread's units are: our EC
-(June) matches our SoC (June). The mailbox timeouts in the thread came
-from pairing the June EC with the October SoC. That is exactly the pairing
-we would create by taking the pending updates, not the one we have.
+The fleet is also **not** in the state the thread's units reached: our EC
+(June) matches our SoC (June), which is how the machines shipped. The
+mailbox timeouts in the thread came from pairing the June EC with the
+October SoC — the mismatch a downgrade creates. What our pairing actually
+answers is unverified: no DKMS module is loaded on any node, so nobody has
+sent it a fan request.
 
 And those updates are pending, on every node: `fwupdmgr get-updates` offers
 EC `0x03000d07`, SoC `0x02009e0f` and USB-C PD `0x00000519` as available.
@@ -184,11 +186,13 @@ setting. None of that is something this cluster should work around, and
 none of it addresses a problem this cluster has.
 
 1. **Leave the EC and SoC where they are.** EC `0x03000508` / SoC
-   `0x02009b0b` is a matched pair, and it is the only pairing that leaves
-   the mailbox open. Do not run `fwupdmgr upgrade` on these nodes until
-   there is an official fan setting. `fwupd-refresh.timer` is already
-   disabled by the `headless` role; the remaining exposure is a human
-   running the upgrade.
+   `0x02009b0b` is the shipped pair, and the thread's failures are all on
+   mismatched or gated firmware. Do not run `fwupdmgr upgrade` on these
+   nodes until
+   there is an official fan setting — the update closes a path we have not
+   needed so far, for no thermal gain. `fwupd-refresh.timer` is already
+   disabled by the `headless` role and fwupd has no automatic upgrade unit,
+   so the remaining exposure is a human running the upgrade.
 2. **Make that hold explicit and observable.** The cheap version is a note
    in `handoffs/`; the durable version is an assert in `host-baseline`
    alongside the existing cross-node drift check — fail (or warn while
