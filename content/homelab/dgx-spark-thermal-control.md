@@ -1,6 +1,7 @@
 ---
 title: "DGX Spark thermal control: why the CPU runs hotter than the GPU, and what to do about it"
 date: 2026-10-14
+lastmod: 2026-12-01
 summary: "The GB10's CPU-outpacing-GPU temperatures come from a performance-pinned CPU governor and a GPU-temperature-driven fan curve; fan override via the EC, schedutil, and SoC power caps fix it better than more GPU downclocking."
 tags: [dgx-spark, gb10, thermal, cooling, fans, cpufreq, nvidia]
 ---
@@ -55,7 +56,8 @@ Measured read-only snapshot (2026-09-05, both nodes idle, GPU ~25 W):
 
 ## Ranked options, each with evidence
 
-**1. Fan override — best ROI for this specific problem.**
+**1. Fan override — best ROI for this specific problem (superseded on
+current firmware).**
 [Z841973620/dgx-spark-fan-override](https://github.com/Z841973620/dgx-spark-fan-override)
 ([t/380995](https://forums.developer.nvidia.com/t/380995)) is a DKMS module
 that drives the EC's existing command 5 through the SoC's FF-A eSPI service.
@@ -64,6 +66,13 @@ of two temperature sensors. A community user-space controller driving the
 module measured **9000 RPM as the efficiency sweet spot** — hottest zone
 86.2 → 81.7 °C (GPU −3.4 °C too) for ~+2.1 W of fan power — and recommends
 the curve `auto <70 °C, 7000 @70, 9000 @80, 11000 @86, 13500 @90`.
+
+**Update 2026-12-01:** EC `0x03000d07` closes this path on FE units — the
+mailbox answers "unsupported", and the ACPI `cooling_device` that replaced
+it on some units is absent from this fleet's DSDT entirely. See
+[DGX Spark fan control after EC 3.13.7](../dgx-spark-fan-control-ec-firmware/)
+for the image diff, the fleet measurements, and why staying on EC
+`0x03000508` is not worth the support exposure here.
 
 Caveats: needs Secure Boot MOK signing; it writes volatile EC SRAM, so the
 override reverts on power cycle — wrap it in a boot service; the mailbox
